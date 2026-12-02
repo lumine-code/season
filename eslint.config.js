@@ -37,7 +37,6 @@ module.exports = [
     files: ["spec/**", "test/**", "scripts/**", "benchmark/**"],
     languageOptions: {
       globals: {
-        ...globals.jasmine,
         ...globals.mocha,
       },
     },

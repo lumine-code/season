@@ -1,26 +1,34 @@
-var CSON, fs, parser, path, readFile, temp;
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { beforeEach, describe, it } = require("node:test");
+const { setImmediate } = require("node:timers/promises");
+const { isDeepStrictEqual } = require("node:util");
+const temp = require("./helpers/temp");
+const runNodeCase = require("./helpers/run-node-case");
+const CSON = require("../src/cson");
+const parser = require("../src/cson-parser");
 
-path = require("path");
+const fixtures = path.join(__dirname, "fixtures");
 
-fs = require("fs");
-
-temp = require("./helpers/temp");
-
-CSON = require("../src/cson");
-
-parser = require("../src/cson-parser");
-
-readFile = function (filePath, callback) {
-  var done;
-  done = jasmine.createSpy("readFile callback");
-  expect(CSON.readFile(filePath, done)).toBeUndefined();
-  waitsFor(function () {
-    return done.calls.count() === 1;
+async function callbackArguments(start) {
+  let calls = 0;
+  const args = await new Promise((resolve) => {
+    start((...values) => {
+      calls++;
+      resolve(values);
+    });
   });
-  return runs(function () {
-    return callback(...done.calls.argsFor(0));
+  await setImmediate();
+  assert.equal(calls, 1);
+  return args;
+}
+
+function readFile(filePath, ...options) {
+  return callbackArguments((callback) => {
+    assert.equal(CSON.readFile(filePath, ...options, callback), undefined);
   });
-};
+}
 
 describe("CSON", function () {
   beforeEach(function () {
@@ -29,151 +37,173 @@ describe("CSON", function () {
   });
   describe(".stringify(object)", function () {
     describe("when the object is undefined", function () {
-      return it("returns undefined", function () {
-        return expect(CSON.stringify(void 0)).toBe(void 0);
+      it("returns undefined", function () {
+        assert.equal(CSON.stringify(void 0), void 0);
       });
     });
     describe("when the object is a function", function () {
-      return it("returns undefined", function () {
-        return expect(
+      it("returns undefined", function () {
+        assert.equal(
           CSON.stringify(function () {
             return "function";
           }),
-        ).toBe(void 0);
+          void 0,
+        );
       });
     });
     describe("when the object contains a function", function () {
-      return it("it gets filtered away, when not providing a visitor function", function () {
-        return expect(
+      it("it gets filtered away, when not providing a visitor function", function () {
+        assert.equal(
           CSON.stringify({
             a: function () {
               return "function";
             },
           }),
-        ).toBe("{}");
+          "{}",
+        );
       });
     });
     describe("when formatting an undefined key", function () {
-      return it("does not include the key in the formatted CSON", function () {
-        return expect(
+      it("does not include the key in the formatted CSON", function () {
+        assert.equal(
           CSON.stringify({
             b: 1,
             c: void 0,
           }),
-        ).toBe("b: 1");
+          "b: 1",
+        );
       });
     });
     describe("when formatting a string", function () {
       it("returns formatted CSON", function () {
-        return expect(
+        assert.equal(
           CSON.stringify({
             a: "b",
           }),
-        ).toBe("a: 'b'");
+          "a: 'b'",
+        );
       });
       it("doesn't escape single quotes", function () {
-        return expect(
+        assert.equal(
           CSON.stringify({
             a: "'b'",
           }),
-        ).toBe(`a: "'b'"`);
+          `a: "'b'"`,
+        );
       });
       it("escapes double quotes", function () {
-        return expect(
+        assert.equal(
           CSON.stringify({
             a: '"b"',
           }),
-        ).toBe("a: '\"b\"'");
+          "a: '\"b\"'",
+        );
       });
       it("turns strings with newlines into triple-apostrophe strings", function () {
-        return expect(CSON.stringify("a\nb")).toBe(`'''
+        assert.equal(
+          CSON.stringify("a\nb"),
+          `'''
   a
   b
-'''`);
+'''`,
+        );
       });
-      return it("escapes triple-apostrophes in triple-apostrophe strings", function () {
-        return expect(CSON.stringify("a\n'''")).toBe(`'''
+      it("escapes triple-apostrophes in triple-apostrophe strings", function () {
+        assert.equal(
+          CSON.stringify("a\n'''"),
+          `'''
   a
   \\'''
-'''`);
+'''`,
+        );
       });
     });
     describe("when formatting a boolean", function () {
-      return it("returns formatted CSON", function () {
-        expect(CSON.stringify(true)).toBe("true");
-        expect(CSON.stringify(false)).toBe("false");
-        expect(
+      it("returns formatted CSON", function () {
+        assert.equal(CSON.stringify(true), "true");
+        assert.equal(CSON.stringify(false), "false");
+        assert.equal(
           CSON.stringify({
             a: true,
           }),
-        ).toBe("a: true");
-        return expect(
+          "a: true",
+        );
+        assert.equal(
           CSON.stringify({
             a: false,
           }),
-        ).toBe("a: false");
+          "a: false",
+        );
       });
     });
     describe("when formatting a number", function () {
-      return it("returns formatted CSON", function () {
-        expect(CSON.stringify(54321.012345)).toBe("54321.012345");
-        expect(
+      it("returns formatted CSON", function () {
+        assert.equal(CSON.stringify(54321.012345), "54321.012345");
+        assert.equal(
           CSON.stringify({
             a: 14,
           }),
-        ).toBe("a: 14");
-        return expect(
+          "a: 14",
+        );
+        assert.equal(
           CSON.stringify({
             a: 1.23,
           }),
-        ).toBe("a: 1.23");
+          "a: 1.23",
+        );
       });
     });
     describe("when formatting null", function () {
-      return it("returns formatted CSON", function () {
-        expect(CSON.stringify(null)).toBe("null");
-        return expect(
+      it("returns formatted CSON", function () {
+        assert.equal(CSON.stringify(null), "null");
+        assert.equal(
           CSON.stringify({
             a: null,
           }),
-        ).toBe("a: null");
+          "a: null",
+        );
       });
     });
     describe("when formatting an array", function () {
       describe("when the array is empty", function () {
-        return it("puts the array on a single line", function () {
-          return expect(CSON.stringify([])).toBe("[]");
+        it("puts the array on a single line", function () {
+          assert.equal(CSON.stringify([]), "[]");
         });
       });
       it("returns formatted CSON", function () {
-        expect(
+        assert.equal(
           CSON.stringify({
             a: ["b"],
           }),
-        ).toBe(`a: [
+          `a: [
   'b'
-]`);
-        return expect(
+]`,
+        );
+        assert.equal(
           CSON.stringify({
             a: ["b", 4],
           }),
-        ).toBe(`a: [
+          `a: [
   'b'
   4
-]`);
+]`,
+        );
       });
       describe("when the array has an undefined value", function () {
-        return it("formats the undefined value as null", function () {
-          return expect(CSON.stringify(["a", void 0, "b"])).toBe(`[
+        it("formats the undefined value as null", function () {
+          assert.equal(
+            CSON.stringify(["a", void 0, "b"]),
+            `[
   'a'
   null
   'b'
-]`);
+]`,
+          );
         });
       });
-      return describe("when the array contains an object", function () {
-        return it("wraps the object in {}", function () {
-          return expect(
+      describe("when the array contains an object", function () {
+        it("wraps the object in {}", function () {
+          assert.equal(
             CSON.stringify([
               {
                 a: "b",
@@ -183,7 +213,7 @@ describe("CSON", function () {
                 c: "d",
               },
             ]),
-          ).toBe(`[
+            `[
   {
     a: 'b'
     a1: 'b1'
@@ -191,47 +221,52 @@ describe("CSON", function () {
   {
     c: 'd'
   }
-]`);
+]`,
+          );
         });
       });
     });
-    return describe("when formatting an object", function () {
+    describe("when formatting an object", function () {
       describe("when the object is empty", function () {
-        return it("returns {}", function () {
-          return expect(CSON.stringify({})).toBe("{}");
+        it("returns {}", function () {
+          assert.equal(CSON.stringify({}), "{}");
         });
       });
       it("returns formatted CSON", function () {
-        expect(
+        assert.equal(
           CSON.stringify({
             a: {
               b: "c",
             },
           }),
-        ).toBe(`a:
-  b: 'c'`);
-        expect(
+          `a:
+  b: 'c'`,
+        );
+        assert.equal(
           CSON.stringify({
             a: {},
           }),
-        ).toBe("a: {}");
-        return expect(
+          "a: {}",
+        );
+        assert.equal(
           CSON.stringify({
             a: [],
           }),
-        ).toBe("a: []");
+          "a: []",
+        );
       });
-      return it("escapes object keys", function () {
-        return expect(
+      it("escapes object keys", function () {
+        assert.equal(
           CSON.stringify({
             "\\t": 3,
           }),
-        ).toBe("'\\\\t': 3");
+          "'\\\\t': 3",
+        );
       });
     });
   });
   describe("when converting back to an object", function () {
-    return it("produces the original object", function () {
+    it("produces the original object", function () {
       var CSONParser, cson, evaledObject, object;
       object = {
         a: true,
@@ -246,29 +281,29 @@ describe("CSON", function () {
       cson = CSON.stringify(object);
       CSONParser = require("../src/cson-parser");
       evaledObject = CSONParser.parse(cson);
-      return expect(evaledObject).toEqual(object);
+      assert.deepEqual(evaledObject, object);
     });
   });
   describe(".parse", function () {
-    return it("returns the javascript value", function () {
-      return expect(CSON.parse('a: "b"')).toEqual({
+    it("returns the javascript value", function () {
+      assert.deepEqual(CSON.parse('a: "b"'), {
         a: "b",
       });
     });
   });
   describe(".isObjectPath(objectPath)", function () {
-    return it("returns true if the path has an object extension", function () {
-      expect(CSON.isObjectPath("/test2.json")).toBe(true);
-      expect(CSON.isObjectPath("/test3.jsonc")).toBe(true);
-      expect(CSON.isObjectPath("/a/b.cson")).toBe(true);
-      expect(CSON.isObjectPath()).toBe(false);
-      expect(CSON.isObjectPath(null)).toBe(false);
-      expect(CSON.isObjectPath("")).toBe(false);
-      return expect(CSON.isObjectPath("a/b/c.txt")).toBe(false);
+    it("returns true if the path has an object extension", function () {
+      assert.equal(CSON.isObjectPath("/test2.json"), true);
+      assert.equal(CSON.isObjectPath("/test3.jsonc"), true);
+      assert.equal(CSON.isObjectPath("/a/b.cson"), true);
+      assert.equal(CSON.isObjectPath(), false);
+      assert.equal(CSON.isObjectPath(null), false);
+      assert.equal(CSON.isObjectPath(""), false);
+      assert.equal(CSON.isObjectPath("a/b/c.txt"), false);
     });
   });
   describe(".resolve(objectPath)", function () {
-    return it("returns the path to the object file", function () {
+    it("returns the path to the object file", function () {
       var file1, file2, file3, file4, folder1, objectDir;
       objectDir = temp.mkdirSync("season-object-dir-");
       file1 = path.join(objectDir, "file1.json");
@@ -281,147 +316,110 @@ describe("CSON", function () {
       fs.writeFileSync(file2, "{}");
       fs.writeFileSync(file3, "{}");
       fs.writeFileSync(file4, "{}");
-      expect(CSON.resolve(file1)).toBe(file1);
-      expect(CSON.resolve(file2)).toBe(file2);
-      expect(CSON.resolve(file3)).toBe(file3);
-      expect(CSON.resolve(file4)).toBe(file4);
-      expect(CSON.resolve(path.join(objectDir, "file4"))).toBe(file4);
-      expect(CSON.resolve(path.join(objectDir, "file5"))).toBe(null);
-      expect(CSON.resolve(folder1)).toBe(null);
-      expect(CSON.resolve()).toBe(null);
-      expect(CSON.resolve(null)).toBe(null);
-      return expect(CSON.resolve("")).toBe(null);
+      assert.equal(CSON.resolve(file1), file1);
+      assert.equal(CSON.resolve(file2), file2);
+      assert.equal(CSON.resolve(file3), file3);
+      assert.equal(CSON.resolve(file4), file4);
+      assert.equal(CSON.resolve(path.join(objectDir, "file4")), file4);
+      assert.equal(CSON.resolve(path.join(objectDir, "file5")), null);
+      assert.equal(CSON.resolve(folder1), null);
+      assert.equal(CSON.resolve(), null);
+      assert.equal(CSON.resolve(null), null);
+      assert.equal(CSON.resolve(""), null);
     });
   });
   describe(".writeFile(objectPath, object, callback)", function () {
-    var object;
-    object = {
-      a: 1,
-      b: 2,
-    };
+    const object = { a: 1, b: 2 };
+
     describe("when called with a .json path", function () {
-      return it("writes the object and calls back", function () {
-        var callback, jsonPath;
-        jsonPath = path.join(temp.mkdirSync("season-object-dir-"), "file1.json");
-        callback = jasmine.createSpy("callback");
-        CSON.writeFile(jsonPath, object, callback);
-        waitsFor(function () {
-          return callback.calls.count() === 1;
-        });
-        return runs(function () {
-          return expect(CSON.readFileSync(jsonPath)).toEqual(object);
-        });
+      it("writes the object and calls back", async function () {
+        const jsonPath = path.join(temp.mkdirSync("season-object-dir-"), "file1.json");
+        await callbackArguments((callback) => CSON.writeFile(jsonPath, object, callback));
+        assert.deepEqual(CSON.readFileSync(jsonPath), object);
       });
     });
-    return describe("when called with a .cson path", function () {
-      var csonPath;
-      csonPath = path.join(temp.mkdirSync("season-object-dir-"), "file1.cson");
-      return it("writes the object and calls back", function () {
-        var callback;
-        callback = jasmine.createSpy("callback");
-        CSON.writeFile(csonPath, object, callback);
-        waitsFor(function () {
-          return callback.calls.count() === 1;
-        });
-        return runs(function () {
-          return expect(CSON.readFileSync(csonPath)).toEqual(object);
-        });
+
+    describe("when called with a .cson path", function () {
+      it("writes the object and calls back", async function () {
+        const csonPath = path.join(temp.mkdirSync("season-object-dir-"), "file1.cson");
+        await callbackArguments((callback) => CSON.writeFile(csonPath, object, callback));
+        assert.deepEqual(CSON.readFileSync(csonPath), object);
       });
     });
   });
+
   describe("caching", function () {
     describe("synchronous reads", function () {
-      return it("caches the contents of the compiled CSON files", function () {
-        var CSONParser, cacheDir, samplePath;
-        samplePath = path.join(__dirname, "fixtures", "sample.cson");
-        cacheDir = temp.mkdirSync("cache-dir");
-        CSON.setCacheDir(cacheDir);
+      it("caches the contents of the compiled CSON files", function ({ mock }) {
+        const samplePath = path.join(fixtures, "sample.cson");
+        CSON.setCacheDir(temp.mkdirSync("cache-dir"));
         CSON.resetCacheStats();
-        CSONParser = require("../src/cson-parser");
-        spyOn(CSONParser, "parse").and.callThrough();
-        expect(CSON.getCacheHits()).toBe(0);
-        expect(CSON.getCacheMisses()).toBe(0);
-        expect(CSON.readFileSync(samplePath)).toEqual({
-          a: 1,
-          b: {
-            c: true,
-          },
-        });
-        expect(CSONParser.parse.calls.count()).toBe(1);
-        expect(CSON.getCacheHits()).toBe(0);
-        expect(CSON.getCacheMisses()).toBe(1);
-        CSONParser.parse.calls.reset();
-        expect(CSON.readFileSync(samplePath)).toEqual({
-          a: 1,
-          b: {
-            c: true,
-          },
-        });
-        expect(CSONParser.parse.calls.count()).toBe(0);
-        expect(CSON.getCacheHits()).toBe(1);
-        return expect(CSON.getCacheMisses()).toBe(1);
+        const parse = mock.method(parser, "parse");
+
+        assert.equal(CSON.getCacheHits(), 0);
+        assert.equal(CSON.getCacheMisses(), 0);
+        assert.deepEqual(CSON.readFileSync(samplePath), { a: 1, b: { c: true } });
+        assert.equal(parse.mock.callCount(), 1);
+        assert.equal(CSON.getCacheHits(), 0);
+        assert.equal(CSON.getCacheMisses(), 1);
+
+        parse.mock.resetCalls();
+        assert.deepEqual(CSON.readFileSync(samplePath), { a: 1, b: { c: true } });
+        assert.equal(parse.mock.callCount(), 0);
+        assert.equal(CSON.getCacheHits(), 1);
+        assert.equal(CSON.getCacheMisses(), 1);
       });
     });
-    return describe("asynchronous reads", function () {
-      return it("caches the contents of the compiled CSON files", function () {
-        var CSONParser, cacheDir, sample, samplePath;
-        samplePath = path.join(__dirname, "fixtures", "sample.cson");
-        cacheDir = temp.mkdirSync("cache-dir");
-        CSON.setCacheDir(cacheDir);
+
+    describe("asynchronous reads", function () {
+      it("caches the contents of the compiled CSON files", async function ({ mock }) {
+        const samplePath = path.join(fixtures, "sample.cson");
+        CSON.setCacheDir(temp.mkdirSync("cache-dir"));
         CSON.resetCacheStats();
-        CSONParser = require("../src/cson-parser");
-        spyOn(CSONParser, "parse").and.callThrough();
-        expect(CSON.getCacheHits()).toBe(0);
-        expect(CSON.getCacheMisses()).toBe(0);
-        sample = null;
-        CSON.readFile(samplePath, function (error, object) {
-          return (sample = object);
-        });
-        waitsFor(function () {
-          return sample != null;
-        });
-        runs(function () {
-          expect(sample).toEqual({
-            a: 1,
-            b: {
-              c: true,
-            },
-          });
-          expect(CSONParser.parse.calls.count()).toBe(1);
-          expect(CSON.getCacheHits()).toBe(0);
-          expect(CSON.getCacheMisses()).toBe(1);
-          CSONParser.parse.calls.reset();
-          sample = null;
-          return CSON.readFile(samplePath, function (error, object) {
-            return (sample = object);
+        const parse = mock.method(parser, "parse");
+        const writeFile = fs.writeFile;
+        const cacheWritten = new Promise((resolve) => {
+          mock.method(fs, "writeFile", (filePath, value, options, callback) => {
+            writeFile(filePath, value, options, (error) => {
+              callback(error);
+              resolve(error);
+            });
           });
         });
-        waitsFor(function () {
-          return sample != null;
-        });
-        return runs(function () {
-          expect(CSONParser.parse.calls.count()).toBe(0);
-          expect(CSON.getCacheHits()).toBe(1);
-          return expect(CSON.getCacheMisses()).toBe(1);
-        });
+
+        assert.equal(CSON.getCacheHits(), 0);
+        assert.equal(CSON.getCacheMisses(), 0);
+        const [, sample] = await readFile(samplePath);
+        assert.deepEqual(sample, { a: 1, b: { c: true } });
+        assert.equal(parse.mock.callCount(), 1);
+        assert.equal(CSON.getCacheHits(), 0);
+        assert.equal(CSON.getCacheMisses(), 1);
+
+        // A read completes before its asynchronous cache write.
+        assert.equal(await cacheWritten, null);
+        parse.mock.resetCalls();
+        const [, cachedSample] = await readFile(samplePath);
+        assert.ok(cachedSample != null);
+        assert.equal(parse.mock.callCount(), 0);
+        assert.equal(CSON.getCacheHits(), 1);
+        assert.equal(CSON.getCacheMisses(), 1);
       });
     });
   });
+
   describe("readFileSync", function () {
     it("returns null for files that are all whitespace", function () {
-      expect(CSON.readFileSync(path.join(__dirname, "fixtures", "empty.cson"))).toBeNull();
-      expect(CSON.readFileSync(path.join(__dirname, "fixtures", "empty.json"))).toBeNull();
-      expect(CSON.readFileSync(path.join(__dirname, "fixtures", "empty-line.cson"))).toBeNull();
-      return expect(
-        CSON.readFileSync(path.join(__dirname, "fixtures", "empty-line.json")),
-      ).toBeNull();
+      assert.equal(CSON.readFileSync(path.join(__dirname, "fixtures", "empty.cson")), null);
+      assert.equal(CSON.readFileSync(path.join(__dirname, "fixtures", "empty.json")), null);
+      assert.equal(CSON.readFileSync(path.join(__dirname, "fixtures", "empty-line.cson")), null);
+      assert.equal(CSON.readFileSync(path.join(__dirname, "fixtures", "empty-line.json")), null);
     });
     it("reads comments and trailing commas from .json and .jsonc files", function () {
-      expect(CSON.readFileSync(path.join(__dirname, "fixtures", "comments.json"))).toEqual({
+      assert.deepEqual(CSON.readFileSync(path.join(__dirname, "fixtures", "comments.json")), {
         a: 1,
         b: true,
       });
-      return expect(CSON.readFileSync(path.join(__dirname, "fixtures", "sample.jsonc"))).toEqual({
+      assert.deepEqual(CSON.readFileSync(path.join(__dirname, "fixtures", "sample.jsonc")), {
         a: 1,
         b: {
           c: true,
@@ -429,9 +427,10 @@ describe("CSON", function () {
       });
     });
     it("returns null for JSONC files that are all comments", function () {
-      return expect(
+      assert.equal(
         CSON.readFileSync(path.join(__dirname, "fixtures", "comments-only.jsonc")),
-      ).toBeNull();
+        null,
+      );
     });
     it("throws errors for invalid .cson files", function () {
       var error, errorPath, parseError;
@@ -443,10 +442,10 @@ describe("CSON", function () {
         error = error1;
         parseError = error;
       }
-      expect(parseError.path).toBe(errorPath);
-      expect(parseError.filename).toBe(errorPath);
-      expect(parseError.location.first_line).toBe(0);
-      return expect(parseError.location.first_column).toBe(3);
+      assert.equal(parseError.path, errorPath);
+      assert.equal(parseError.filename, errorPath);
+      assert.equal(parseError.location.first_line, 0);
+      assert.equal(parseError.location.first_column, 3);
     });
     it("throws errors for invalid .json files", function () {
       var error, errorPath, parseError;
@@ -458,282 +457,217 @@ describe("CSON", function () {
         error = error1;
         parseError = error;
       }
-      expect(parseError.path).toBe(errorPath);
-      return expect(parseError.filename).toBe(errorPath);
+      assert.equal(parseError.path, errorPath);
+      assert.equal(parseError.filename, errorPath);
     });
     it("does not increment the cache stats when .json files are read", function () {
-      expect(CSON.getCacheHits()).toBe(0);
-      expect(CSON.getCacheMisses()).toBe(0);
+      assert.equal(CSON.getCacheHits(), 0);
+      assert.equal(CSON.getCacheMisses(), 0);
       CSON.readFileSync(path.join(__dirname, "fixtures", "sample.json"));
-      expect(CSON.getCacheHits()).toBe(0);
-      return expect(CSON.getCacheMisses()).toBe(0);
+      assert.equal(CSON.getCacheHits(), 0);
+      assert.equal(CSON.getCacheMisses(), 0);
     });
-    return describe("when the allowDuplicateKeys option is set to false", function () {
-      return it("throws errors if objects contain duplicate keys", function () {
-        expect(function () {
-          return CSON.readFileSync(path.join(__dirname, "fixtures", "duplicate-keys.cson"), {
-            allowDuplicateKeys: false,
-          });
-        }).toThrowError("Duplicate key 'foo'");
-        expect(
+    describe("when the allowDuplicateKeys option is set to false", function () {
+      it("throws errors if objects contain duplicate keys", function () {
+        assert.throws(
+          function () {
+            return CSON.readFileSync(path.join(__dirname, "fixtures", "duplicate-keys.cson"), {
+              allowDuplicateKeys: false,
+            });
+          },
+          (error) => error instanceof Error && error.message === "Duplicate key 'foo'",
+        );
+        assert.deepEqual(
           CSON.readFileSync(path.join(__dirname, "fixtures", "sample.cson"), {
             allowDuplicateKeys: false,
           }),
-        ).toEqual({
-          a: 1,
-          b: {
-            c: true,
+          {
+            a: 1,
+            b: {
+              c: true,
+            },
           },
-        });
-        expect(function () {
-          return CSON.readFileSync(path.join(__dirname, "fixtures", "duplicate-keys.json"), {
-            allowDuplicateKeys: false,
-          });
-        }).toThrowError("Duplicate key 'foo'");
-        return expect(
+        );
+        assert.throws(
+          function () {
+            return CSON.readFileSync(path.join(__dirname, "fixtures", "duplicate-keys.json"), {
+              allowDuplicateKeys: false,
+            });
+          },
+          (error) => error instanceof Error && error.message === "Duplicate key 'foo'",
+        );
+        assert.deepEqual(
           CSON.readFileSync(path.join(__dirname, "fixtures", "duplicate-keys.cson")),
-        ).toEqual({
-          foo: 3,
-          bar: 2,
-        });
+          {
+            foo: 3,
+            bar: 2,
+          },
+        );
       });
     });
   });
   describe("readFile", function () {
-    it("calls back with null for files that are all whitespace", function () {
-      var callback;
-      callback = function (error, content) {
-        expect(error).toBeNull();
-        return expect(content).toBeNull();
-      };
-      readFile(path.join(__dirname, "fixtures", "empty.cson"), callback);
-      readFile(path.join(__dirname, "fixtures", "empty.json"), callback);
-      readFile(path.join(__dirname, "fixtures", "empty-line.cson"), callback);
-      return readFile(path.join(__dirname, "fixtures", "empty-line.json"), callback);
+    it("calls back with null for files that are all whitespace", async function () {
+      const files = ["empty.cson", "empty.json", "empty-line.cson", "empty-line.json"];
+      const results = await Promise.all(files.map((file) => readFile(path.join(fixtures, file))));
+      for (const [error, content] of results) {
+        assert.equal(error, null);
+        assert.equal(content, null);
+      }
     });
-    it("calls back with an error for files that do no exist", function () {
-      var callback;
-      callback = function (error, content) {
-        expect(error).not.toBeNull();
-        return expect(content).toBeUndefined();
-      };
-      readFile(path.join(__dirname, "fixtures", "this-file-does-not-exist.cson"), callback);
-      return readFile(path.join(__dirname, "fixtures", "this-file-does-not-exist.json"), callback);
+
+    it("calls back with an error for files that do no exist", async function () {
+      const files = ["this-file-does-not-exist.cson", "this-file-does-not-exist.json"];
+      const results = await Promise.all(files.map((file) => readFile(path.join(fixtures, file))));
+      for (const [error, content] of results) {
+        assert.notEqual(error, null);
+        assert.equal(content, undefined);
+      }
     });
-    it("calls back with null for files that are all comments", function () {
-      var callback;
-      callback = function (error, content) {
-        expect(error).toBeNull();
-        return expect(content).toBeNull();
-      };
-      readFile(path.join(__dirname, "fixtures", "single-comment.cson"), callback);
-      readFile(path.join(__dirname, "fixtures", "multi-comment.cson"), callback);
-      return readFile(path.join(__dirname, "fixtures", "comments-only.jsonc"), callback);
+
+    it("calls back with null for files that are all comments", async function () {
+      const files = ["single-comment.cson", "multi-comment.cson", "comments-only.jsonc"];
+      const results = await Promise.all(files.map((file) => readFile(path.join(fixtures, file))));
+      for (const [error, content] of results) {
+        assert.equal(error, null);
+        assert.equal(content, null);
+      }
     });
-    it("calls back with an error for invalid files", function () {
-      var callback, done;
-      done = false;
-      callback = function (error, content) {
-        done = true;
-        expect(error).not.toBeNull();
-        expect(error.path).toEqual(path.join(__dirname, "fixtures", "invalid.cson"));
-        expect(error.message).toContain(path.join(__dirname, "fixtures", "invalid.cson"));
-        return expect(content).toBeUndefined();
-      };
-      readFile(path.join(__dirname, "fixtures", "invalid.cson"), callback);
-      return waitsFor(function () {
-        return done;
-      });
+
+    it("calls back with an error for invalid files", async function () {
+      const errorPath = path.join(fixtures, "invalid.cson");
+      const [error, content] = await readFile(errorPath);
+      assert.notEqual(error, null);
+      assert.equal(error.path, errorPath);
+      assert.ok(error.message.includes(errorPath));
+      assert.equal(content, undefined);
     });
-    it("calls back with location information for .cson files with syntax errors", function () {
-      var callback, done, errorPath;
-      done = false;
-      errorPath = path.join(__dirname, "fixtures", "syntax-error.cson");
-      callback = function (parseError, _content) {
-        done = true;
-        expect(parseError.path).toBe(errorPath);
-        expect(parseError.filename).toBe(errorPath);
-        expect(parseError.location.first_line).toBe(0);
-        return expect(parseError.location.first_column).toBe(3);
-      };
-      readFile(errorPath, callback);
-      return waitsFor(function () {
-        return done;
-      });
+
+    it("calls back with location information for .cson files with syntax errors", async function () {
+      const errorPath = path.join(fixtures, "syntax-error.cson");
+      const [parseError] = await readFile(errorPath);
+      assert.equal(parseError.path, errorPath);
+      assert.equal(parseError.filename, errorPath);
+      assert.equal(parseError.location.first_line, 0);
+      assert.equal(parseError.location.first_column, 3);
     });
-    it("calls back with path information for .json files with syntax errors", function () {
-      var callback, done, errorPath;
-      done = false;
-      errorPath = path.join(__dirname, "fixtures", "syntax-error.json");
-      callback = function (parseError, _content) {
-        done = true;
-        expect(parseError.path).toBe(errorPath);
-        return expect(parseError.filename).toBe(errorPath);
-      };
-      readFile(errorPath, callback);
-      return waitsFor(function () {
-        return done;
-      });
+
+    it("calls back with path information for .json files with syntax errors", async function () {
+      const errorPath = path.join(fixtures, "syntax-error.json");
+      const [parseError] = await readFile(errorPath);
+      assert.equal(parseError.path, errorPath);
+      assert.equal(parseError.filename, errorPath);
     });
+
     describe("when the allowDuplicateKeys option is set to false", function () {
-      return it("calls back with an error if objects contain duplicate keys", function () {
-        var done, fixturePath;
-        fixturePath = path.join(__dirname, "fixtures", "duplicate-keys.cson");
-        done = false;
-        runs(function () {
-          return CSON.readFile(
-            fixturePath,
-            {
-              allowDuplicateKeys: false,
-            },
-            function (err, content) {
-              expect(err.message).toContain("Duplicate key 'foo'");
-              expect(content).toBeUndefined();
-              return (done = true);
-            },
-          );
-        });
-        waitsFor(function () {
-          return done;
-        });
-        runs(function () {
-          done = false;
-          return CSON.readFile(fixturePath, function (err, content) {
-            expect(content).toEqual({
-              foo: 3,
-              bar: 2,
-            });
-            return (done = true);
-          });
-        });
-        return waitsFor(function () {
-          return done;
-        });
+      it("calls back with an error if objects contain duplicate keys", async function () {
+        const fixturePath = path.join(fixtures, "duplicate-keys.cson");
+        const [error, content] = await readFile(fixturePath, { allowDuplicateKeys: false });
+        assert.ok(error.message.includes("Duplicate key 'foo'"));
+        assert.equal(content, undefined);
+
+        const [, defaultContent] = await readFile(fixturePath);
+        assert.deepEqual(defaultContent, { foo: 3, bar: 2 });
       });
     });
-    return describe("when an error is thrown by the callback", function () {
-      var uncaughtListeners;
-      uncaughtListeners = null;
-      beforeEach(function () {
-        uncaughtListeners = process.listeners("uncaughtException");
-        return process.removeAllListeners("uncaughtException");
-      });
-      afterEach(function () {
-        var i, len, listener, results;
-        results = [];
-        for (i = 0, len = uncaughtListeners.length; i < len; i++) {
-          listener = uncaughtListeners[i];
-          results.push(process.on("uncaughtException", listener));
-        }
-        return results;
-      });
-      return it("only calls the callback once when it throws an error", function () {
-        var callback, called, uncaughtHandler;
-        called = 0;
-        callback = function () {
-          called++;
-          throw new Error("called");
-        };
-        uncaughtHandler = jasmine.createSpy("uncaughtHandler");
-        process.once("uncaughtException", uncaughtHandler);
-        CSON.readFile(path.join(__dirname, "fixtures", "sample.cson"), callback);
-        waitsFor(function () {
-          return called > 0;
-        });
-        return runs(function () {
-          expect(called).toBe(1);
-          return expect(uncaughtHandler.calls.count()).toBe(1);
-        });
+
+    describe("when an error is thrown by the callback", function () {
+      it("only calls the callback once when it throws an error", function () {
+        // Keep intentional uncaught exceptions away from the test runner.
+        runNodeCase(
+          `
+            const assert = require("node:assert/strict");
+            const { setImmediate } = require("node:timers/promises");
+            const [sourcePath, fixturePath] = process.argv.slice(1);
+            const CSON = require(sourcePath);
+            let called = 0;
+            let uncaught = 0;
+            const caught = new Promise(resolve => process.once("uncaughtException", () => {
+              uncaught++;
+              resolve();
+            }));
+            CSON.readFile(fixturePath, () => {
+              called++;
+              throw new Error("called");
+            });
+            caught.then(async () => {
+              await setImmediate();
+              assert.equal(called, 1);
+              assert.equal(uncaught, 1);
+              console.log("callback case passed");
+            }).catch(error => {
+              console.error(error);
+              process.exitCode = 1;
+            });
+          `,
+          "callback case passed",
+          [require.resolve("../src/cson"), path.join(fixtures, "sample.cson")],
+        );
       });
     });
   });
-  return describe("when options are provided for the underlying fs call", function () {
-    it("passes options to the readFileSync call", function () {
-      spyOn(fs, "readFileSync").and.returnValue("{}");
-      spyOn(parser, "parse").and.callThrough();
+
+  describe("when options are provided for the underlying fs call", function () {
+    it("passes options to the readFileSync call", function ({ mock }) {
+      const read = mock.method(fs, "readFileSync", () => "{}");
+      const parse = mock.method(parser, "parse");
       CSON.readFileSync("/foo/blarg.cson", {
         encoding: "cuneiform",
         allowDuplicateKeys: false,
       });
-      expect(fs.readFileSync).toHaveBeenCalledWith("/foo/blarg.cson", {
+
+      assert.ok(
+        read.mock.calls.some((call) =>
+          isDeepStrictEqual(call.arguments, ["/foo/blarg.cson", { encoding: "cuneiform" }]),
+        ),
+      );
+      assert.equal(parse.mock.calls[0].arguments[0], "{}");
+      assert.equal(typeof parse.mock.calls[0].arguments[1], "function");
+    });
+
+    it("passes options to the readFile call", async function ({ mock }) {
+      const parse = mock.method(parser, "parse");
+      const read = mock.method(fs, "readFile", (filePath, fsOptions, callback) => {
+        assert.equal(filePath, "/bar/blarg.cson");
+        assert.deepEqual(fsOptions, { encoding: "cuneiform" });
+        callback(null, "{}");
+      });
+
+      const args = await readFile("/bar/blarg.cson", {
         encoding: "cuneiform",
+        allowDuplicateKeys: false,
       });
-      expect(parser.parse.calls.argsFor(0)[0]).toEqual("{}");
-      return expect(typeof parser.parse.calls.argsFor(0)[1]).toEqual("function");
+      assert.ok(read.mock.callCount() > 0);
+      assert.equal(parse.mock.calls[0].arguments[0], "{}");
+      assert.equal(typeof parse.mock.calls[0].arguments[1], "function");
+      assert.deepEqual(args, [null, {}]);
     });
-    it("passes options to the readFile call", function () {
-      var cb;
-      spyOn(parser, "parse").and.callThrough();
-      spyOn(fs, "readFile").and.callFake(function (filePath, fsOptions, callback) {
-        expect(filePath).toEqual("/bar/blarg.cson");
-        expect(fsOptions).toEqual({
-          encoding: "cuneiform",
-        });
-        return callback(null, "{}");
+
+    it("passes options to the writeFileSync call", function ({ mock }) {
+      const filePath = path.join(temp.mkdirSync("season-options-"), "stuff.cson");
+      const write = mock.method(fs, "writeFileSync", (writtenPath, payload, fileOptions) => {
+        assert.equal(writtenPath, filePath);
+        assert.deepEqual(fileOptions, { mode: 0o755 });
       });
-      cb = jasmine.createSpy("callback");
-      CSON.readFile(
-        "/bar/blarg.cson",
-        {
-          encoding: "cuneiform",
-          allowDuplicateKeys: false,
-        },
-        cb,
-      );
-      expect(fs.readFile).toHaveBeenCalled();
-      expect(parser.parse.calls.argsFor(0)[0]).toEqual("{}");
-      expect(typeof parser.parse.calls.argsFor(0)[1]).toEqual("function");
-      return expect(cb).toHaveBeenCalledWith(null, {});
+
+      CSON.writeFileSync(filePath, { data: "yep" }, { mode: 0o755 });
+      assert.ok(write.mock.callCount() > 0);
+      assert.deepEqual(write.mock.calls[0].arguments[2], { mode: 0o755 });
     });
-    it("passes options to the writeFileSync call", function () {
-      var filePath;
-      filePath = path.join(temp.mkdirSync("season-options-"), "stuff.cson");
-      spyOn(fs, "writeFileSync").and.callFake(function (writtenPath, payload, fileOptions) {
-        expect(writtenPath).toEqual(filePath);
-        return expect(fileOptions).toEqual({
-          mode: 0o755,
-        });
+
+    it("passes options to the writeFile call", async function ({ mock }) {
+      const filePath = path.join(temp.mkdirSync("season-options-"), "stuff.cson");
+      const write = mock.method(fs, "writeFile", (writtenPath, payload, fileOptions, callback) => {
+        assert.equal(writtenPath, filePath);
+        assert.deepEqual(fileOptions, { flag: "x" });
+        callback(null);
       });
-      CSON.writeFileSync(
-        filePath,
-        {
-          data: "yep",
-        },
-        {
-          mode: 0o755,
-        },
+
+      const args = await callbackArguments((callback) =>
+        CSON.writeFile(filePath, {}, { flag: "x" }, callback),
       );
-      expect(fs.writeFileSync).toHaveBeenCalled();
-      return expect(fs.writeFileSync.calls.argsFor(0)[2]).toEqual({
-        mode: 0o755,
-      });
-    });
-    return it("passes options to the writeFile call", function () {
-      var cb, filePath;
-      filePath = path.join(temp.mkdirSync("season-options-"), "stuff.cson");
-      spyOn(fs, "writeFile").and.callFake(function (writtenPath, payload, fileOptions, callback) {
-        expect(writtenPath).toEqual(filePath);
-        expect(fileOptions).toEqual({
-          flag: "x",
-        });
-        return callback(null);
-      });
-      cb = jasmine.createSpy("callback");
-      CSON.writeFile(
-        filePath,
-        {},
-        {
-          flag: "x",
-        },
-        cb,
-      );
-      waitsFor(function () {
-        return fs.writeFile.calls.count() === 1;
-      });
-      return runs(function () {
-        expect(fs.writeFile).toHaveBeenCalled();
-        return expect(cb).toHaveBeenCalledWith(null);
-      });
+      assert.equal(write.mock.callCount(), 1);
+      assert.deepEqual(args, [null]);
     });
   });
 });

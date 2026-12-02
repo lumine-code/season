@@ -1,5 +1,6 @@
-const { spawnSync } = require("node:child_process");
 const path = require("node:path");
+const { describe, it } = require("node:test");
+const runNodeCase = require("./helpers/run-node-case");
 
 const source = path.resolve(__dirname, "../src/cson.js");
 const fixture = path.resolve(__dirname, "fixtures/sample.cson");
@@ -30,14 +31,7 @@ function runColdCase(body) {
       process.exitCode = 1;
     });
   `;
-  const result = spawnSync(process.execPath, ["-e", program], {
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: 10000,
-  });
-  expect(result.error).withContext(result.error?.message).toBeUndefined();
-  expect(result.status).withContext(result.stderr).toBe(0);
-  expect(result.stdout).toContain("native case passed");
+  runNodeCase(program, "native case passed");
 }
 
 describe("native CSON imports for asynchronous reads", () => {
